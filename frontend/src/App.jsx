@@ -362,7 +362,7 @@ function App() {
         pending,
         overdue,
         days_until_deadline: days,
-        complexity: 3,
+        complexity: Number(new FormData(event.currentTarget).get("complexity")),
       });
       setPrediction({ delay: result, project });
     } catch (reason) {
@@ -558,7 +558,7 @@ function TeamPage({ team, projects, user, email, setEmail, projectId, setProject
 function InsightsPage({ projects, tasks, prediction, setPrediction, forecastProject, setForecastProject, onPredict, onForecast, busy }) {
   return <>
     <section className="page-heading"><div><span className="eyebrow">THOUGHTFUL, TRANSPARENT AI</span><h1>AI insights</h1><p>Explore model-backed estimates to help you plan the work ahead.</p></div><span className="synthetic-tag">MIXED TRAINING SOURCES · DEMO MODE</span></section>
-    <div className="ai-disclaimer"><span>✳</span><div><strong>Use these forecasts as planning signals, not promises.</strong><p>The priority BiLSTM performed below the majority baseline on held-out Jira projects; it is a research demonstration, not a reliable decision tool. Completion-time and delay models use generated synthetic examples. Softmax scores are uncalibrated; none of the models is validated against SmartTask AI project history.</p></div></div>
+    <div className="ai-disclaimer"><span>✳</span><div><strong>Use these forecasts as planning signals, not promises.</strong><p>The priority BiLSTM had lower accuracy than the majority baseline on held-out Jira projects; it is a research demonstration, not a reliable decision tool. Completion-time and delay models use generated synthetic examples. Softmax scores are uncalibrated; none of the models is validated against SmartTask AI project history.</p></div></div>
     <div className="insights-grid">
       <section className="panel prediction-card"><div className="prediction-card-head"><span className="model-icon purple">Aa</span><div><span className="model-type">MODEL 01 · BiLSTM</span><h2>Task priority</h2></div></div><p className="prediction-description">Estimate priority from the task description and task type.</p>
         <form className="prediction-form" onSubmit={onPredict}>
@@ -572,7 +572,11 @@ function InsightsPage({ projects, tasks, prediction, setPrediction, forecastProj
       </section>
       <div className="insight-side">
         <section className="panel prediction-card delay-card"><div className="prediction-card-head"><span className="model-icon amber">↗</span><div><span className="model-type">MODEL 03 · DEEP FEEDFORWARD</span><h2>Project delay forecast</h2></div></div><p className="prediction-description">Assess delivery risk using task completion, remaining work, and deadline signals.</p>
-          {projects.length ? <form className="delay-form" onSubmit={onForecast}><Field label="Select a project"><select required value={forecastProject} onChange={(event) => setForecastProject(event.target.value)}><option value="">Choose a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field><button className="button secondary wide" disabled={busy}>{busy ? "Forecasting…" : "Forecast project delivery"}<span>→</span></button></form> : <p className="muted">Create a project and add tasks before generating a forecast.</p>}
+          {projects.length ? <form className="delay-form" onSubmit={onForecast}><Field label="Select a project"><select required value={forecastProject} onChange={(event) => { setForecastProject(event.target.value); setPrediction(null); }}><option value="">Choose a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field>
+            <Field label="Project complexity"><select name="complexity" defaultValue="3" onChange={() => setPrediction(null)}>
+              {[1, 2, 3, 4, 5].map(level => <option key={level} value={level}>{level} / 5</option>)}
+            </select></Field>
+            <button className="button secondary wide" disabled={busy}>{busy ? "Forecasting…" : "Forecast project delivery"}<span>→</span></button></form> : <p className="muted">Create a project and add tasks before generating a forecast.</p>}
           {prediction?.delay && <div className="delay-result"><div className={`forecast-orb ${prediction.delay.forecast}`}><span>{prediction.delay.forecast === "on_time" ? "✓" : "!"}</span></div><div><span className="result-label">{prediction.project.name}</span><strong>{pretty(prediction.delay.forecast)}</strong><small>{Math.round(prediction.delay.score * 100)}% uncalibrated score · synthetic data</small></div></div>}
         </section>
         <section className="panel model-info"><span className="model-info-mark">✳</span><div><strong>Three independent models</strong><p>BiLSTM priority classifier, MLP completion-time regressor, and a deep feedforward delay classifier. Each has its own training run and evaluation report.</p><span className="report-location">Evaluation: deep_learning/experiments/evaluation.json</span></div></section>

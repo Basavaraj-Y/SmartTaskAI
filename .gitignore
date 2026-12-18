@@ -50,3 +50,8 @@ runs/
 !deep_learning/datasets/processed/.gitkeep
 !deep_learning/datasets/splits/.gitkeep
 !deep_learning/saved_models/.gitkeep
+/SmartTaskAI-submission.zip
+!deep_learning/saved_models/priority_vocab.json
+!deep_learning/saved_models/priority_bilstm.pt
+!deep_learning/saved_models/completion_mlp.pt
+!deep_learning/saved_models/delay_ffn.pt

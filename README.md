@@ -12,6 +12,20 @@ SmartTask AI is a project and task management MVP with a React/Vite client, a Dj
 - Authenticated API predictions for task priority, completion duration, and project delay risk.
 - Responsive React workspace with forms, loading/error states, and prediction panels.
 
+## Submission demo
+
+The submission ZIP includes all three trained checkpoints, vocabulary, charts, processed splits and the original Apache Jira file from javichur/jira-issue-dataset (see documentation/JIRA-LICENSE.txt). Git includes the three trained checkpoints and vocabulary. A fresh clone can run predictions without downloading data or retraining. Restart Django after retraining to clear cached models.
+
+On a fresh extraction create a Python 3.12 environment with python3.12 -m venv .venv. Follow the install steps below. For a populated workspace generate local credentials once from the repository root before starting Django. Skip this step if .env is already configured.
+
+```bash
+(umask 077; set -C; printf 'DJANGO_SECRET_KEY=%s\nSMARTTASK_DEMO_PASSWORD=%s\n' "$(openssl rand -hex 48)" "$(openssl rand -hex 16)" > .env)
+```
+
+Use the same database configuration for migration, seeding and serving. Run python manage.py seed_demo from backend after migration. Sign in as demo@smarttask.example using SMARTTASK_DEMO_PASSWORD from .env. The seed command leaves an existing demo account unchanged.
+
+Open AI insights. Try “Fix login failure after password reset” as a bug with complexity 4, effort 8, team size 3 and 2 dependencies. Forecast Campus portal at complexity 5. Dates are relative to initial seeding. The demo tasks are fictional and independent of training. Review the limitations below before presenting.
+
 ## Run locally
 
 Python 3.12, Node.js 20+, and npm are expected. From the repository root:
@@ -21,9 +35,7 @@ Python 3.12, Node.js 20+, and npm are expected. From the repository root:
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 
-# Set a development-only secret in this shell (do not commit it).
-export DJANGO_SECRET_KEY="$(openssl rand -base64 48)"
-export DJANGO_DEBUG=true
+# Django reads the root .env automatically.
 
 cd backend
 python manage.py migrate
@@ -51,7 +63,7 @@ Keep `DJANGO_DEBUG=false` and provide a strong `DJANGO_SECRET_KEY` outside local
 
 ### Train the models
 
-Model weights are deliberately excluded from Git. Generate them locally before using prediction endpoints:
+Optional retraining replaces the included checkpoints and evaluation report. Run from the repository root.
 
 ```bash
 # Optional but recommended: download the Apache-2.0 Jira issue data for priority training.
@@ -59,7 +71,7 @@ python deep_learning/download_dataset.py
 python deep_learning/train_models.py
 ```
 
-Training automatically uses MPS when available, otherwise CPU. If the public priority file is absent, the priority pipeline uses a labelled synthetic fallback. Completion-time and delay models currently use labelled synthetic examples. Dataset provenance, split sizes, holdout metrics, and figures are written to `deep_learning/experiments/`; model weights and downloaded/raw data remain ignored by Git.
+Training automatically uses MPS when available, otherwise CPU. If the public priority file is absent, the priority pipeline uses a labelled synthetic fallback. Completion-time and delay models currently use labelled synthetic examples. Dataset provenance, split sizes, holdout metrics, and figures are written to `deep_learning/experiments/`; raw and processed datasets remain ignored by Git.
 
 ## API overview
 

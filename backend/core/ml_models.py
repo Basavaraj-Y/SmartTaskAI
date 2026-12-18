@@ -41,8 +41,9 @@ class PriorityBiLSTM(nn.Module):
 
     def forward(self, tokens, features):
         embedded = self.embedding(tokens)
-        _, (hidden, _) = self.lstm(embedded)
-        text = torch.cat((hidden[-2], hidden[-1]), dim=1)
+        outputs, _ = self.lstm(embedded)
+        mask = tokens.ne(0).unsqueeze(-1)
+        text = (outputs * mask).sum(dim=1) / mask.sum(dim=1).clamp_min(1)
         return self.classifier(torch.cat((text, features), dim=1))
 
 

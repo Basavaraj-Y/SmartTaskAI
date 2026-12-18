@@ -14,26 +14,17 @@ The script records observed row counts, dropped rows, records used, split-level 
 
 ### Current measured holdout results
 
-These are the results from the reproducible 2026-11-23 MPS training run (seed 41), not expected guarantees. The priority test holds out two complete Jira projects:
+CPU run on 18 December 2026, seed 41. The priority model averages non-padding BiLSTM outputs and uses square-root inverse-frequency weights. Validation loss selects checkpoints. The same two test projects were examined in earlier experiments, so these results are exploratory. Reserve fresh projects for an independent assessment.
 
-| Model | Held-out result | Baseline | Interpretation |
-| --- | ---: | ---: | --- |
-| Priority BiLSTM | Accuracy 21.68%; macro-F1 17.71% (4,040 examples) | Majority: 75.84% / 21.57%; TF-IDF + logistic regression: 68.71% / 26.17% (accuracy / macro-F1) | The BiLSTM underperforms both baselines on this cross-project holdout. Keep it as a pipeline/research demonstration only. |
-| Completion MLP | MAE 1.55 days; RMSE 1.92 days (270 examples) | Median-duration MAE 5.08 days | Both model and baseline use synthetic labels; this does not establish real-world duration accuracy. |
-| Delay feedforward network | Accuracy 91.67%; macro-F1 89.72% (360 examples) | Majority: 57.22% / 24.26% (accuracy / macro-F1) | Measures recovery of the synthetic label rule, not whether actual projects will be delayed. |
+| Model | Held-out results | Baseline |
+| --- | --- | --- |
+| Priority, 4,040 issues | 60.50% accuracy, 24.21% macro-F1 | Majority 75.84% / 21.57%, TF-IDF logistic 68.71% / 26.17% |
+| Completion, 900 synthetic tasks | MAE 1.72 days, RMSE 2.17 days | Median MAE 5.28 days |
+| Delay, 1,350 synthetic snapshots | 97.78% accuracy, 97.24% macro-F1 | Majority 56.22% / 23.99% |
 
-### BiLSTM performance investigation
+High accounts for 3,064 test issues and Low for only 36. The BiLSTM trails TF-IDF on both metrics. Its output needs human review. See evaluation.json for per-class results. Processed CSVs include split membership. The 6,000 duration and 9,000 delay examples are simulations. No historical SmartTask productivity data was available.
 
-The test set is highly imbalanced: Low 36 (0.89%), Medium 345 (8.54%), High 3,064 (75.84%), and Critical 595 (14.73%). This grouped split also shifts from the training mix (High 56.46%) to the test mix (High 75.84%). The class-weighted training objective increases predictions for minority classes, but on the held-out projects this comes with only 17.62% recall for High and 21.68% overall accuracy.
-
-| Priority | Test support | Precision | Recall | F1 |
-| --- | ---: | ---: | ---: | ---: |
-| Low | 36 | 1.26% | 55.56% | 2.46% |
-| Medium | 345 | 5.69% | 10.14% | 7.29% |
-| High | 3,064 | 78.26% | 17.62% | 28.77% |
-| Critical | 595 | 24.56% | 47.23% | 32.32% |
-
-The evidence points to severe class imbalance, cross-project distribution shift, and limited input context (summary plus issue type), rather than a serving/artifact failure. Only ten project groups are represented, with one validation and two test groups; the scores therefore have substantial project-sampling uncertainty. The TF-IDF baseline gets higher accuracy and macro-F1 than the BiLSTM but still has very low Critical recall (0.34%), so it is not a validated operational replacement. Do not select or tune a model against the test projects; future improvements need more representative project groups and validation-only tuning, followed by a new untouched test set.
+The simulated risk index is pending × complexity / (max(days left, 0) + 10) / 4 + 0.075 × overdue − 0.006 × progress percent. Below 0.12 means on-time, from 0.12 to below 0.55 means at-risk, and 0.55 or above means likely delayed. These labels measure a rule, not observed delivery outcomes. The generated task durations use the formula in completion_data with Gaussian noise and a 0.5–60 day clamp.
 
 The priority confusion-matrix plots include both counts and row-normalized values. The completion scatter plot and delay confusion matrices are generated from held-out examples as well.
 
@@ -60,4 +51,4 @@ If the raw priority file is not present, `train_models.py` explicitly records an
 - `completion_mlp.pt`
 - `delay_ffn.pt`
 
-All weights and raw/processed datasets are ignored by Git; regenerate them locally using the commands above. Holdout metrics and charts are emitted under `deep_learning/experiments/`. Scores in that report describe the recorded datasets and splits only and must not be presented as real-world accuracy.
+Git includes all three checkpoints and the priority vocabulary. Use the commands above to recreate the excluded datasets and retrain. Holdout metrics and charts are emitted under `deep_learning/experiments/`. Scores in that report describe the recorded datasets and splits only and must not be presented as real-world accuracy.

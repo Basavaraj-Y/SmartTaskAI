@@ -235,7 +235,7 @@ def load_priority_data():
     return frame.reset_index(drop=True), metadata
 
 
-def completion_data(size=1800):
+def completion_data(size=6000):
     rows = []
     for _ in range(size):
         complexity = random.randint(1, 5)
@@ -256,7 +256,7 @@ def completion_data(size=1800):
     return pd.DataFrame(rows)
 
 
-def delay_data(size=2400):
+def delay_data(size=9000):
     rows = []
     for _ in range(size):
         total = random.randint(4, 50)
@@ -265,7 +265,7 @@ def delay_data(size=2400):
         progress = max(0, min(100, 100 * completed / total + random.gauss(0, 5)))
         days = random.randint(-14, 90)
         complexity = random.randint(1, 5)
-        overdue = random.randint(0, min(pending, 12)) if days < 14 else random.randint(0, 3)
+        overdue = random.randint(0, min(pending, 12)) if days < 14 else random.randint(0, min(pending, 3))
         risk = (
             pending * complexity / (max(days, 0) + 10) / 4
             + 0.075 * overdue
@@ -296,7 +296,7 @@ def train_model(model, train_dataset, validation_dataset, criterion, epochs=EPOC
     best_weights = None
     patience = 5
     stale_epochs = 0
-    for _ in range(epochs):
+    for epoch in range(epochs):
         model.train()
         for batch in training:
             batch = tuple(value.to(DEVICE) for value in batch)
@@ -313,6 +313,7 @@ def train_model(model, train_dataset, validation_dataset, criterion, epochs=EPOC
                 validation_loss += criterion(model(*batch[:-1]), batch[-1]).item() * len(batch[-1])
                 count += len(batch[-1])
         validation_loss /= max(count, 1)
+        print(type(model).__name__, epoch + 1, validation_loss, flush=True)
         if validation_loss < best_loss - 1e-5:
             best_loss = validation_loss
             best_weights = {
@@ -419,10 +420,12 @@ def classifier_metrics(model, inputs, labels, label_names, baseline, chart_path)
 
 def train_priority():
     frame, provenance = load_priority_data()
-    frame.to_csv(PROCESSED_DIR / "priority_training.csv", index=False)
     labels = frame["label"].to_numpy()
     groups = frame["project_group"].to_numpy() if "project_group" in frame else None
     train, validation, test = split_indices(len(frame), labels, groups=groups)
+    for split, rows in zip(("train", "validation", "test"), (train, validation, test)):
+        frame.loc[frame.index[rows], "split"] = split
+    frame.to_csv(PROCESSED_DIR / "priority_training.csv", index=False)
     provenance["split_examples"] = {
         "train": int(len(train)),
         "validation": int(len(validation)),
@@ -463,7 +466,7 @@ def train_priority():
         PriorityBiLSTM(len(vocabulary)),
         TensorDataset(tokens[train], features[train], target[train]),
         TensorDataset(tokens[validation], features[validation], target[validation]),
-        nn.CrossEntropyLoss(weight=tensors(class_weights).to(DEVICE)),
+        nn.CrossEntropyLoss(weight=tensors(np.sqrt(class_weights)).to(DEVICE)),
     )
     counts = np.bincount(labels[train], minlength=len(PRIORITY_LABELS))
     baseline = int(np.argmax(counts))
@@ -522,7 +525,6 @@ def train_priority():
 
 def train_completion():
     frame = completion_data()
-    frame.to_csv(PROCESSED_DIR / "completion_synthetic.csv", index=False)
     inputs = np.column_stack((
         frame["complexity"].to_numpy() / 5,
         np.minimum(frame["effort_points"].to_numpy(), 20) / 20,
@@ -531,6 +533,9 @@ def train_completion():
     )).astype(np.float32)
     target = (frame["duration_days"].to_numpy(dtype=np.float32) / 30)
     train, validation, test = split_indices(len(frame))
+    for split, rows in zip(("train", "validation", "test"), (train, validation, test)):
+        frame.loc[frame.index[rows], "split"] = split
+    frame.to_csv(PROCESSED_DIR / "completion_synthetic.csv", index=False)
     x, y = tensors(inputs), tensors(target)
     model = train_model(
         CompletionMLP(),
@@ -570,7 +575,6 @@ def train_completion():
 
 def train_delay():
     frame = delay_data()
-    frame.to_csv(PROCESSED_DIR / "delay_synthetic.csv", index=False)
     labels = frame["label"].to_numpy()
     inputs = np.column_stack((
         frame["progress"].to_numpy() / 100,
@@ -581,6 +585,9 @@ def train_delay():
         frame["complexity"].to_numpy() / 5,
     )).astype(np.float32)
     train, validation, test = split_indices(len(frame), labels)
+    for split, rows in zip(("train", "validation", "test"), (train, validation, test)):
+        frame.loc[frame.index[rows], "split"] = split
+    frame.to_csv(PROCESSED_DIR / "delay_synthetic.csv", index=False)
     x = tensors(inputs)
     target = torch.tensor(labels, dtype=torch.long)
     model = train_model(
@@ -604,6 +611,8 @@ def train_delay():
 
 
 def main():
+    if DEVICE.type == "cpu":
+        torch.set_num_threads(3)
     set_seeds()
     for directory in (MODEL_DIR, PROCESSED_DIR, EXPERIMENT_DIR):
         directory.mkdir(parents=True, exist_ok=True)
@@ -616,13 +625,13 @@ def main():
             "completion": {
                 "source": "synthetic",
                 "license": "Not applicable; generated data.",
-                "records": 1800,
+                "records": 6000,
                 "note": "No public source with compatible effort/complexity inputs and actual resolution dates was selected.",
             },
             "delay": {
                 "source": "synthetic",
                 "license": "Not applicable; generated data.",
-                "records": 2400,
+                "records": 9000,
                 "note": "The inspected Jira dataset has no project deadlines or progress history for delay labels.",
             },
         },
